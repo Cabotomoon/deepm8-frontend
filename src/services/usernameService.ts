@@ -8,14 +8,19 @@
  */
 
 import { DataClient } from '@seaverse/data-sdk';
-import { config } from '../config';
+import { getBackendOrigin, BACKEND_BLOCKED_MESSAGE, isSeaverseEnabled } from '../config';
 
 const TABLE = 'chess_usernames';
-const API_BASE = config.backendUrl.replace(/\/$/, '');
+// Authorized backend origin (central resolver). null => blocked: no request is made.
+function apiBase(): string | null {
+  return getBackendOrigin();
+}
 
 let client: DataClient | null = null;
 
 async function getClient(): Promise<DataClient> {
+  // Fail-closed: no DataClient while SeaVerse is disabled (the mirror is skipped).
+  if (!isSeaverseEnabled()) throw new Error('SEAVERSE_DISABLED');
   if (client) return client;
 
   const appId = (import.meta.env.VITE_APP_ID as string) || 'app-1775782200629-2f60caf6';
@@ -111,7 +116,7 @@ const USERNAME_LOOKUP_TIMEOUT_MS = 8000;
 export type UsernameLookup =
   | { status: 'found'; username: string }
   | { status: 'none' }
-  | { status: 'unavailable'; reason: 'network' | 'timeout' | 'http' | 'invalid' };
+  | { status: 'unavailable'; reason: 'network' | 'timeout' | 'http' | 'invalid' | 'blocked' };
 
 /**
  * Lookup the reserved chess username in Express / usernames.json
@@ -123,13 +128,18 @@ export async function fetchRegisteredUsername(
 ): Promise<UsernameLookup> {
   if (!userId) return { status: 'unavailable', reason: 'invalid' };
 
+  // Fail-closed: blocked backend target => no fetch at all.
+  const base = apiBase();
+  if (!base) return { status: 'unavailable', reason: 'blocked' };
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(
-      `${API_BASE}/api/users/username?userId=${encodeURIComponent(userId)}`,
-      { headers: { Accept: 'application/json' }, signal: controller.signal }
+      `${base}/api/users/username?userId=${encodeURIComponent(userId)}`,
+      // redirect: 'error' => any 3xx rejects the request; the target is never contacted
+      { headers: { Accept: 'application/json' }, signal: controller.signal, redirect: 'error' }
     );
 
     if (!res.ok) {
@@ -206,10 +216,15 @@ export async function isUsernameAvailable(
   const format = validateUsernameFormat(username);
   if (!format.ok) return false;
 
+  // Fail-closed: blocked backend target => no fetch (callers already handle a thrown error).
+  const base = apiBase();
+  if (!base) throw new Error('BACKEND_BLOCKED');
+
   try {
-    const res = await fetch(`${API_BASE}/api/users/check-username`, {
+    const res = await fetch(`${base}/api/users/check-username`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      redirect: 'error', // never follow redirects
       body: JSON.stringify({ username, userId: selfUserId })
     });
     if (!res.ok) throw new Error(`check-username ${res.status}`);
@@ -234,10 +249,15 @@ export async function reserveUsername(
   const format = validateUsernameFormat(username);
   if (!format.ok) return { ok: false, error: format.error };
 
+  // Fail-closed: blocked backend target => no fetch, controlled error.
+  const base = apiBase();
+  if (!base) return { ok: false, error: BACKEND_BLOCKED_MESSAGE };
+
   try {
-    const res = await fetch(`${API_BASE}/api/users/set-username`, {
+    const res = await fetch(`${base}/api/users/set-username`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      redirect: 'error', // never follow redirects
       body: JSON.stringify({ userId, username })
     });
     const data = await res.json().catch(() => ({}));
@@ -258,8 +278,10 @@ export async function reserveUsername(
 
     setCachedConfirmedUsername(userId, record.username);
 
-    // Mirror into SeaVerse so older clients still see the reservation
+    // Mirror into SeaVerse so older clients still see the reservation.
+    // Skipped entirely (no client, no token read, no request) while disabled.
     try {
+      if (!isSeaverseEnabled()) throw new Error('SEAVERSE_DISABLED');
       const c = await getClient();
       const existing = await getSeaverseUsername(userId);
       const now = new Date().toISOString();
@@ -289,8 +311,8 @@ export async function reserveUsername(
           }
         });
       }
-    } catch (mirrorErr) {
-      console.warn('[usernameService] SeaVerse mirror skipped:', mirrorErr);
+    } catch {
+      console.warn('[usernameService] SeaVerse mirror skipped');
     }
 
     return { ok: true, record };

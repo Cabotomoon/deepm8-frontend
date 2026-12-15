@@ -4,6 +4,8 @@
  * Token is stored securely on the backend - NEVER exposed to frontend
  */
 
+import { getBackendOrigin, BACKEND_BLOCKED_MESSAGE } from '../config';
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -21,7 +23,10 @@ export interface LLMResponse {
 
 class LLMService {
   // 🔒 Backend API URL - Token is stored securely on the server
-  private backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+  // Authorized origin from the central resolver; null => blocked (no request is made).
+  private get backendUrl(): string | null {
+    return getBackendOrigin();
+  }
   private defaultModel = 'gpt-4o-mini'; // Cost-effective OpenAI model
   private systemPrompt = `Eres un entrenador profesional de ajedrez llamado DeepM8 Coach Engine.
 Tu objetivo es ayudar a los jugadores a mejorar su juego mediante análisis detallados,
@@ -45,9 +50,15 @@ explicaciones claras y consejos estratégicos. Sé conciso, didáctico y alentad
     model: string = this.defaultModel,
     temperature: number = 0.7
   ): Promise<LLMResponse> {
+    // Fail-closed: blocked backend target => no fetch, controlled error.
+    const backendUrl = this.backendUrl;
+    if (!backendUrl) {
+      throw new Error(BACKEND_BLOCKED_MESSAGE);
+    }
+
     try {
       console.log('🤖 Sending request to backend API:', {
-        backendUrl: this.backendUrl,
+        backendUrl,
         model,
         messageCount: messages.length,
         temperature
@@ -81,11 +92,12 @@ explicaciones claras y consejos estratégicos. Sé conciso, didáctico y alentad
       console.log('📤 Request payload:', JSON.stringify(requestBody, null, 2));
 
       // Call backend API (OpenAI integration)
-      const response = await fetch(`${this.backendUrl}/api/chat`, {
+      const response = await fetch(`${backendUrl}/api/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        redirect: 'error', // never follow redirects (the prompt body is not re-sent elsewhere)
         body: JSON.stringify(requestBody)
       });
 

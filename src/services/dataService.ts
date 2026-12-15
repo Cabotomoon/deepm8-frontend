@@ -1,4 +1,13 @@
 import { DataClient } from '@seaverse/data-sdk';
+import { isSeaverseEnabled } from '../config';
+
+/** Thrown by every remote data function while SeaVerse is disabled. */
+export class DataUnavailableError extends Error {
+  constructor() {
+    super('SEAVERSE_DISABLED');
+    this.name = 'DataUnavailableError';
+  }
+}
 
 /**
  * Global DataClient instance
@@ -11,6 +20,9 @@ let dataClient: DataClient | null = null;
  * Initialize DataClient with development configuration
  */
 async function getDataClient(): Promise<DataClient> {
+  // Fail-closed: a disabled gate never creates the DataClient (no SDK init, no
+  // postMessage handshake, no request). Every remote function goes through here.
+  if (!isSeaverseEnabled()) throw new DataUnavailableError();
   if (dataClient) {
     return dataClient;
   }
@@ -148,6 +160,9 @@ export async function createUserProfile(data: {
   avatar?: string;
   initialElo: number;
 }): Promise<UserProfile> {
+  // Fail-closed first: while disabled, do not read or log any token.
+  if (!isSeaverseEnabled()) throw new DataUnavailableError();
+
   console.log('📝 createUserProfile called with data:', data);
 
   // Check if token is available

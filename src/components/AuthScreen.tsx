@@ -16,8 +16,10 @@ import {
   loginWithEmail,
   registerWithEmail,
   startGoogleLogin,
+  isAuthAvailable,
   type AuthResult
 } from '../services/authService';
+import { AUTH_DISABLED_MESSAGE } from '../config';
 
 type Mode = 'choice' | 'register' | 'login';
 
@@ -47,6 +49,10 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Authentication is unavailable in this environment (SeaVerse gate closed):
+  // every control is disabled and no request is made.
+  const authAvailable = isAuthAvailable();
+  const locked = busy || !authAvailable;
 
   const resetFields = () => {
     setError(null);
@@ -55,6 +61,7 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
   };
 
   const handleGoogle = async () => {
+    if (!authAvailable) return;
     setBusy(true);
     setError(null);
     try {
@@ -95,6 +102,7 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authAvailable) return;
     if (!isValidEmail(email)) return setError('Introduce un correo válido.');
     const pwIssue = passwordIssue(password);
     if (pwIssue) return setError(pwIssue);
@@ -142,6 +150,12 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
         </div>
 
         <div className="bg-slate-800/50 backdrop-blur border border-slate-700 rounded-2xl p-6 sm:p-8">
+          {!authAvailable && (
+            <div role="status" className="mb-4 bg-amber-500/15 border border-amber-500/40 rounded-lg px-4 py-3 text-sm text-amber-200">
+              {AUTH_DISABLED_MESSAGE}
+            </div>
+          )}
+
           {error && (
             <div className="mb-4 bg-red-500/15 border border-red-500/40 rounded-lg px-4 py-3 text-sm text-red-300">
               {error}
@@ -152,7 +166,7 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
             <div className="space-y-4">
               <button
                 onClick={handleGoogle}
-                disabled={busy}
+                disabled={locked}
                 className="w-full flex items-center justify-center gap-3 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-800 font-semibold py-3 rounded-lg transition-all"
               >
                 <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
@@ -170,7 +184,7 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
 
               <button
                 onClick={() => { resetFields(); setMode('register'); }}
-                disabled={busy}
+                disabled={locked}
                 className="w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition-all"
               >
                 Crear cuenta con correo
@@ -180,6 +194,7 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
                 ¿Ya tienes una cuenta?{' '}
                 <button
                   onClick={() => { resetFields(); setMode('login'); }}
+                  disabled={locked}
                   className="text-blue-400 hover:text-blue-300 font-semibold"
                 >
                   Iniciar sesión
@@ -207,7 +222,7 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
                 className="w-full bg-slate-900/70 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500"
               />
               <button
-                type="submit" disabled={busy}
+                type="submit" disabled={locked}
                 className="w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition-all"
               >
                 {busy ? 'Creando...' : 'Crear cuenta'}
@@ -232,7 +247,7 @@ export default function AuthScreen({ onAuthenticated, onNeedsVerification }: Aut
                 className="w-full bg-slate-900/70 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500"
               />
               <button
-                type="submit" disabled={busy}
+                type="submit" disabled={locked}
                 className="w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition-all"
               >
                 {busy ? 'Entrando...' : 'Iniciar sesión'}

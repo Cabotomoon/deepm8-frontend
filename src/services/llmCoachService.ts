@@ -5,6 +5,7 @@
 
 import type { PlayerProfile, GameRecord } from './playerProfileService';
 import { gamePhaseService } from './gamePhaseService';
+import { getBackendOrigin, BACKEND_BLOCKED_MESSAGE } from '../config';
 
 export interface CoachFeedback {
   summary: string;
@@ -15,7 +16,10 @@ export interface CoachFeedback {
 }
 
 class LLMCoachService {
-  private backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+  // Authorized origin from the central resolver; null => blocked (no request is made).
+  private get backendUrl(): string | null {
+    return getBackendOrigin();
+  }
 
   /**
    * Generate personalized feedback based on game and profile
@@ -248,11 +252,18 @@ Escribe cada párrafo con 6-8 oraciones completas. Este es un informe profesiona
    * Call LLM with prompt
    */
   private async callLLM(prompt: string, maxTokens: number = 1000): Promise<string> {
-    const response = await fetch(`${this.backendUrl}/api/chat`, {
+    // Fail-closed: blocked backend target => no fetch, controlled error.
+    const backendUrl = this.backendUrl;
+    if (!backendUrl) {
+      throw new Error(BACKEND_BLOCKED_MESSAGE);
+    }
+
+    const response = await fetch(`${backendUrl}/api/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
+      redirect: 'error', // never follow redirects (the prompt body is not re-sent elsewhere)
       body: JSON.stringify({
         messages: [
           {

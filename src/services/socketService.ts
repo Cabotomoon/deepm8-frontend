@@ -11,12 +11,13 @@
 
 import { io, Socket } from 'socket.io-client';
 import type { Player, Room, Move, ChatMessage } from '../types/socket.types';
+import { getBackendOrigin } from '../config';
 
 // Re-export types for convenience
 export type { Player, Room, Move, ChatMessage };
 
-// Socket.IO server URL (same as backend - Railway deployment)
-const SOCKET_URL = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_SOCKET_URL || 'http://localhost:3001';
+// The Socket.IO server is the backend resolved by the central resolver
+// (src/config.ts). There is no fallback and VITE_SOCKET_URL is not used.
 
 class SocketService {
   private socket: Socket | null = null;
@@ -28,6 +29,13 @@ class SocketService {
    * Initialize socket connection
    */
   connect(userId: string, userName: string): Promise<void> {
+    // Fail-closed: no authorized backend => no io(), no sockets, no retries.
+    const socketUrl = getBackendOrigin();
+    if (!socketUrl) {
+      console.warn('[socketService] Backend target blocked: multiplayer connection not started');
+      return Promise.reject(new Error('BACKEND_BLOCKED'));
+    }
+
     return new Promise((resolve, reject) => {
       try {
         // If already connected with the same credentials, resolve immediately
@@ -45,7 +53,14 @@ class SocketService {
         }
 
         console.log('🔌 Creating new socket connection for:', userName);
-        this.socket = io(SOCKET_URL, {
+        this.socket = io(socketUrl, {
+          // WebSocket ONLY. Engine.IO polling (XHR) follows HTTP redirects to other
+          // origins, so it is never used: no polling, no upgrade, no fallback to
+          // another transport. If WebSocket is unavailable the connection fails
+          // (connect_error) and is reported by the existing reject path.
+          transports: ['websocket'],
+          upgrade: false,
+          tryAllTransports: false,
           auth: { userId, userName },
           reconnection: true,
           reconnectionDelay: 1000,

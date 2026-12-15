@@ -1,70 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { classifyBuildContext } from './src/utils/backendResolver'
 
 // 从环境变量读取端口配置
 const BACKEND_PORT = process.env.BACKEND_PORT || '9000';
 const FRONTEND_PORT = process.env.FRONTEND_PORT || '9001';
-
-/**
- * ElementSelectorLoader 脚本
- * 用于在 iframe 中接收父窗口的元素选择器脚本注入
- */
-const elementSelectorLoaderScript = `
-<!-- Element Selector Loader (Auto-injected by Vite) -->
-<script>
-(function() {
-  console.log('[ElementSelectorLoader] Initializing...');
-  let scriptInjected = false;
-  window.addEventListener('message', function(event) {
-    if (!event.data || event.data.type !== 'inject-element-selector-script') return;
-    if (scriptInjected) { console.log('[ElementSelectorLoader] Script already injected, skipping'); return; }
-    console.log('[ElementSelectorLoader] Received script injection request');
-    const script = event.data.script;
-    if (!script) { console.error('[ElementSelectorLoader] No script content received'); return; }
-    try {
-      const scriptElement = document.createElement('script');
-      scriptElement.id = 'element-selector-injected';
-      scriptElement.textContent = script;
-      const target = document.head || document.body;
-      if (target) {
-        target.appendChild(scriptElement);
-        scriptInjected = true;
-        console.log('[ElementSelectorLoader] Script injected and executed successfully');
-        if (window.parent) window.parent.postMessage({ type: 'element-selector-script-injected', success: true }, "*");
-      } else {
-        console.error('[ElementSelectorLoader] No head or body element found');
-      }
-    } catch (error) {
-      console.error('[ElementSelectorLoader] Failed to inject script:', error);
-      if (window.parent) window.parent.postMessage({ type: 'element-selector-script-injected', success: false, error: error.message }, "*");
-    }
-  });
-  if (window.parent && window.parent !== window) {
-    window.parent.postMessage({ type: 'element-selector-loader-ready' }, "*");
-    console.log('[ElementSelectorLoader] Ready and waiting for injection request');
-  }
-})();
-</script>
-`;
-
-/**
- * Vite 插件：自动注入 ElementSelectorLoader
- * 在所有 HTML 响应的 </body> 前注入脚本
- */
-function elementSelectorPlugin() {
-  return {
-    name: 'element-selector-loader',
-    transformIndexHtml(html: string) {
-      // 检查是否已经有 ElementSelectorLoader
-      if (html.includes('ElementSelectorLoader')) {
-        return html;
-      }
-      // 在 </body> 前注入脚本
-      return html.replace('</body>', elementSelectorLoaderScript + '</body>');
-    }
-  };
-}
 
 /**
  * Vite 插件：包裹内联模块脚本
@@ -105,11 +46,28 @@ function wrapInlineModuleScripts() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+//
+// Build context (63.8.8): the config is a function so it can see Vite's command
+// and the build process signals (VERCEL, VERCEL_ENV). ONLY one normalized string
+// (__DEEPM8_BUILD_CONTEXT__) is injected through `define`: never process.env and
+// never any other variable. The app cross-checks it against the declared
+// VITE_APP_ENV (see src/utils/backendResolver.ts).
+// LIMITATION: this is not a cryptographic proof. Whoever controls the build
+// process can set VERCEL / VERCEL_ENV. It prevents accidental misconfiguration.
+export default defineConfig(({ command, isPreview }) => ({
+  define: {
+    __DEEPM8_BUILD_CONTEXT__: JSON.stringify(
+      classifyBuildContext({
+        command,
+        isPreview,
+        vercel: process.env.VERCEL,
+        vercelEnv: process.env.VERCEL_ENV,
+      })
+    ),
+  },
   plugins: [
     react(),
     tailwindcss(),
-    elementSelectorPlugin(),
     wrapInlineModuleScripts()
   ],
   optimizeDeps: {
@@ -139,4 +97,4 @@ export default defineConfig({
   worker: {
     format: 'es'
   }
-})
+}))

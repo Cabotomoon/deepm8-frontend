@@ -5,6 +5,7 @@
 
 import { useState, useEffect } from 'react';
 import stockfish from '../services/stockfishService';
+import { getBackendOrigin } from '../config';
 import { playerProfileService, type GameRecord, type PlayerProfile } from '../services/playerProfileService';
 import { llmCoachService, type CoachFeedback } from '../services/llmCoachService';
 import { exportService } from '../services/exportService';
@@ -329,7 +330,11 @@ export default function GameAnalysis({ moves, playerColor, gameResult, onClose }
     setIsSendingChat(true);
 
     try {
-      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+      // Fail-closed: blocked backend target => no fetch (caught below, friendly message)
+      const backendUrl = getBackendOrigin();
+      if (!backendUrl) {
+        throw new Error('BACKEND_BLOCKED');
+      }
 
       // Build context for the coach
       const contextPrompt = `Eres el Maestro Internacional Miguel Sánchez, entrenador de ajedrez de élite.
@@ -355,6 +360,7 @@ PREGUNTA DEL JUGADOR: ${userMessage.content}`;
         headers: {
           'Content-Type': 'application/json',
         },
+        redirect: 'error', // never follow redirects (the prompt body is not re-sent elsewhere)
         body: JSON.stringify({
           messages: [
             {

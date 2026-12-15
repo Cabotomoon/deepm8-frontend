@@ -16,8 +16,23 @@ import {
   persistToken,
   clearToken,
   getCachedToken,
+  purgeLegacyTokens,
   type User
 } from './seaverseAuthClient';
+import { isSeaverseEnabled, AUTH_DISABLED_MESSAGE } from '../config';
+
+/** Error thrown by every remote auth entry point while SeaVerse is disabled. */
+export class AuthUnavailableError extends Error {
+  constructor() {
+    super(AUTH_DISABLED_MESSAGE);
+    this.name = 'AuthUnavailableError';
+  }
+}
+
+/** True when authentication can be used in this environment. */
+export function isAuthAvailable(): boolean {
+  return isSeaverseEnabled();
+}
 
 export interface AuthUserProfile {
   userId: string;
@@ -61,6 +76,12 @@ export interface RegisterOutcome {
  * getCurrentUser() before it is trusted. Returns null when not signed in.
  */
 export async function restoreSession(): Promise<AuthResult | null> {
+  // Disabled: no client, no token validation, no iframe request. Only the
+  // legacy SeaVerse tokens are removed; other local data is left intact.
+  if (!isSeaverseEnabled()) {
+    purgeLegacyTokens();
+    return null;
+  }
   const client = getAuthClient();
 
   // 1. Embedded in SeaVerse: prefer the parent-provided token
@@ -94,6 +115,7 @@ export async function restoreSession(): Promise<AuthResult | null> {
 
 /** Email + password login. Throws with a friendly message on failure. */
 export async function loginWithEmail(email: string, password: string): Promise<AuthResult> {
+  if (!isSeaverseEnabled()) throw new AuthUnavailableError();
   const client = getAuthClient();
   const res = await client.login({ email: email.trim(), password });
   persistToken(res.token);
@@ -109,6 +131,7 @@ export async function registerWithEmail(
   email: string,
   password: string
 ): Promise<RegisterOutcome> {
+  if (!isSeaverseEnabled()) throw new AuthUnavailableError();
   const client = getAuthClient();
   const res = await client.register({
     email: email.trim(),
@@ -134,6 +157,7 @@ export async function registerWithEmail(
 
 /** Kick off Google OAuth (full-page redirect via the backend proxy). */
 export async function startGoogleLogin(): Promise<void> {
+  if (!isSeaverseEnabled()) throw new AuthUnavailableError();
   const client = getAuthClient();
   const returnUrl = window.location.origin + window.location.pathname;
   const { authorize_url } = await client.googleAuthorize({ return_url: returnUrl });
@@ -146,6 +170,12 @@ export async function startGoogleLogin(): Promise<void> {
  * it and cleans the URL. Returns the session or null when nothing to handle.
  */
 export async function handleAuthRedirect(): Promise<AuthResult | null> {
+  // Disabled: never validate or persist a token coming from the URL. Remove the
+  // sensitive parameters so they do not linger in the address bar or history.
+  if (!isSeaverseEnabled()) {
+    cleanAuthParamsFromUrl();
+    return null;
+  }
   const params = new URLSearchParams(window.location.search);
   const oauthToken = params.get('token');
   const verifyToken = params.get('verify_token');
@@ -193,7 +223,8 @@ function cleanAuthParamsFromUrl(): void {
 /** Sign out of the backend session. Player data is preserved. */
 export async function logout(): Promise<void> {
   try {
-    await getAuthClient().logout();
+    // Disabled: no remote logout call (getAuthClient would throw, caught below)
+    if (isSeaverseEnabled()) await getAuthClient().logout();
   } catch {
     // Ignore network errors on logout
   }
@@ -202,6 +233,8 @@ export async function logout(): Promise<void> {
 
 /** True when the current URL carries an auth redirect to process */
 export function hasPendingAuthRedirect(): boolean {
+  // Reports URL parameters only (no network). When SeaVerse is disabled,
+  // handleAuthRedirect() still runs on them, but only to remove the parameters.
   const params = new URLSearchParams(window.location.search);
   return params.has('token') || params.has('verify_token');
 }
@@ -210,6 +243,9 @@ export function hasPendingAuthRedirect(): boolean {
  * Get login token from parent page
  */
 export async function getToken(): Promise<string | null> {
+  // Disabled: no iframe token request and no seaverse:* message listener.
+  if (!isSeaverseEnabled()) return null;
+
   // Check if running in iframe
   try {
     if (window.self === window.top) {
