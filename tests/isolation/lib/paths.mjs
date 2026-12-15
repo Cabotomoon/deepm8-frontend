@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** tests/isolation */
 export const ROOT = path.resolve(HERE, '..');
-/** Raiz del repositorio del frontend (contiene package.json, vercel.json y src/). */
+/** Raiz del repositorio del frontend (contiene package.json, vercel.mjs y src/). */
 export const REPO = path.resolve(ROOT, '..', '..');
 export const SUITES = path.join(ROOT, 'suites');
 export const SIMULATORS = path.join(ROOT, 'simulators');

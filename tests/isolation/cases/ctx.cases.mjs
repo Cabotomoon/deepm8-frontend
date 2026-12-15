@@ -50,7 +50,14 @@ export const NOM = [
   ['V15', 'production coherente (Vercel Production + URL de produccion)', R('production', 'vercel-production', PROD), 'ok:' + PROD],
   ['V16', 'Preview coherente con URL de staging ficticia (solo por inyeccion)', R('staging', 'vercel-preview', STG), 'ok:' + STG],
   ['V17', 'Preview coherente pero URL de produccion', R('staging', 'vercel-preview', PROD), 'blocked:production'],
-  ['V18', 'staging con lista REAL vacia: sin destino autorizado', R('staging', 'vercel-preview', STG), 'blocked:not-allowed', true],
+  ['V18', 'staging con lista REAL: un destino ficticio NO esta autorizado', R('staging', 'vercel-preview', STG), 'blocked:not-allowed', true],
+  // 63.10.3b: el origen de staging REAL solo se acepta con staging + vercel-preview (y se bloquea en cualquier otra combinacion)
+  ['V18a', 'staging REAL + vercel-preview + staging: autorizado', R('staging', 'vercel-preview', 'https://deepm8-backend-staging-staging.up.railway.app'), 'ok:https://deepm8-backend-staging-staging.up.railway.app', true],
+  ['V18b', 'staging REAL + vercel-production + staging declarado: contradiccion', R('staging', 'vercel-production', 'https://deepm8-backend-staging-staging.up.railway.app'), 'blocked:env-contradiction', true],
+  ['V18c', 'staging REAL + local-dev + staging declarado: contradiccion', R('staging', 'local-dev', 'https://deepm8-backend-staging-staging.up.railway.app'), 'blocked:env-contradiction', true],
+  ['V18d', 'staging REAL + local-build: contexto no verificado', R('staging', 'local-build', 'https://deepm8-backend-staging-staging.up.railway.app'), 'blocked:context-unverified', true],
+  ['V18e', 'staging REAL declarando production con vercel-production: bloqueado como origen de otro entorno', R('production', 'vercel-production', 'https://deepm8-backend-staging-staging.up.railway.app'), 'blocked:staging', true],
+  ['V18f', 'staging REAL declarando development en local: bloqueado como origen de otro entorno', R('development', 'local-dev', 'https://deepm8-backend-staging-staging.up.railway.app', true), 'blocked:staging', true],
   ['V19', 'entorno ausente con contexto valido', R(undefined, 'vercel-preview', STG), 'blocked:env-missing'],
   ['V20', 'entorno invalido con contexto valido', R('banana', 'vercel-production', PROD), 'blocked:env-invalid'],
 ];

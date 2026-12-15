@@ -27,14 +27,21 @@ const SC = [
   ['P12', 'Vercel PRODUCTION + production + localhost (build desplegable)', { vercel: '1', vercelEnv: 'production' }, E('production', 'http://localhost:3001'), 'blocked:local-not-allowed'],
   ['P13', 'Vercel PREVIEW + entorno ausente', { vercel: '1', vercelEnv: 'preview' }, E(undefined, STG), 'blocked:env-missing'],
   ['P14', 'Vercel PREVIEW + entorno invalido', { vercel: '1', vercelEnv: 'preview' }, E('banana', STG), 'blocked:env-invalid'],
-  ['P15', 'Vercel PREVIEW + staging + URL ficticia (lista real vacia)', { vercel: '1', vercelEnv: 'preview' }, E('staging', STG), 'blocked:not-allowed'],
+  ['P15', 'Vercel PREVIEW + staging + URL ficticia (NO esta en la lista real de staging)', { vercel: '1', vercelEnv: 'preview' }, E('staging', STG), 'blocked:not-allowed'],
   ['P16', 'Vercel PREVIEW + staging + URL de produccion', { vercel: '1', vercelEnv: 'preview' }, E('staging', PROD), 'blocked:production'],
 ];
+const STG_REAL = 'https://deepm8-backend-staging-staging.up.railway.app';
 const OKS = [
   ['Q01', 'COHERENTE: Vercel PRODUCTION + production + URL de produccion (entorno real permitido por el resolutor)', { vercel: '1', vercelEnv: 'production' }, E('production', PROD), 'ok:'],
+  // 63.10.3b: el staging REAL solo se autoriza en Vercel Preview + staging. El intento hacia el backend de staging lo intercepta la red del arnes.
+  ['Q02', 'COHERENTE: Vercel PREVIEW + staging + URL REAL de staging (autorizada por el resolutor)', { vercel: '1', vercelEnv: 'preview' }, E('staging', STG_REAL), 'ok:'],
 ];
+// BCTX_ONLY=P15,Q02 limita la ejecucion a esos escenarios (por defecto, todos). Solo se usa para validaciones selectivas.
+const ONLY = (process.env.BCTX_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
+const SELECTED = [...SC, ...(NEG ? [] : OKS)].filter(([id]) => !ONLY.length || ONLY.includes(id));
+if (ONLY.length && SELECTED.length !== ONLY.length) { console.log('RESUMEN bctx: ids de BCTX_ONLY desconocidos falladas=1'); process.exit(1); }
 try {
-  for (const [id, desc, sig, vite, exp] of [...SC, ...(NEG ? [] : OKS)]) {
+  for (const [id, desc, sig, vite, exp] of SELECTED) {
     const b = buildWith(id, { ...sig, viteEnv: vite, src: SRC });
     if (b.exit !== 0) { row(id + '-build', `${desc}: el build compila`, 'exit 0', J({ exit: b.exit, tail: b.tail }), false); continue; }
     const srv = await serve(b.out, 5173);

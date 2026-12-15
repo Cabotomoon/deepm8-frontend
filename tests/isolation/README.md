@@ -1,7 +1,7 @@
 # Pruebas de aislamiento
 
 Comprueban que las compilaciones desplegables de DeepM8 **no pueden alcanzar produccion, SeaVerse ni destinos no autorizados**
-(resolutor de backend, interruptor de SeaVerse, contexto de compilacion, redirecciones, WebSocket, cabeceras de `vercel.json`),
+(resolutor de backend, interruptor de SeaVerse, contexto de compilacion, redirecciones, WebSocket, cabeceras de `vercel.mjs`),
 y que el juego sigue funcionando en local. Todo ocurre en `localhost`: Chrome headless con red interceptada y simuladores locales.
 No contactan servicios reales ni usan credenciales reales (los "secretos" de las pruebas son marcadores ficticios).
 

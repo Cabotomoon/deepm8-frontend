@@ -43,7 +43,7 @@ prop('CP2', 'nunca lanza ante entradas inesperadas', !thr);
 const src = fs.readFileSync(REPO, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 prop('CP3', 'el resolutor no lee import.meta.env ni process.env', !/import\.meta\.env|process\.env/.test(src));
 prop('CP4', 'no usa PROD como prueba de entorno', !/\.PROD/.test(src));
-prop('CP5', 'lista real: staging vacia y un unico origen de produccion', mod.ALLOWED_BACKEND_ORIGINS.staging.length === 0 && mod.ALLOWED_BACKEND_ORIGINS.production.length === 1);
+prop('CP5', 'lista real: un unico origen de staging (HTTPS exacto) y un unico origen de produccion, distintos entre si', mod.ALLOWED_BACKEND_ORIGINS.staging.length === 1 && mod.ALLOWED_BACKEND_ORIGINS.staging[0] === 'https://deepm8-backend-staging-staging.up.railway.app' && mod.ALLOWED_BACKEND_ORIGINS.production.length === 1 && mod.ALLOWED_BACKEND_ORIGINS.production[0] !== mod.ALLOWED_BACKEND_ORIGINS.staging[0]);
 const mrows = [];
 for (const [id, d, fn] of MUT) {
   let f = []; try { f = runAll(await load(fn)).filter((r) => !r.pass).map((r) => r.id); } catch (e) { f = ['ERROR:' + e.message.slice(0, 50)]; }

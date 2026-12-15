@@ -131,12 +131,13 @@ export interface BackendAllowList {
 }
 
 /**
- * Real allow-list. Staging is intentionally empty until its public domain is
- * confirmed: with an empty list, every staging target is blocked.
+ * Real allow-list: exactly one HTTPS origin per deployable environment.
+ * The staging origin is only reachable from a Vercel Preview build that declares
+ * VITE_APP_ENV=staging (see CONTEXT_FOR_ENV); every other environment blocks it.
  */
 export const ALLOWED_BACKEND_ORIGINS: BackendAllowList = Object.freeze({
   production: Object.freeze(['https://deepm8-backend-production.up.railway.app']),
-  staging: Object.freeze([] as string[]),
+  staging: Object.freeze(['https://deepm8-backend-staging-staging.up.railway.app']),
 });
 
 const APP_ENVS: readonly AppEnv[] = ['development', 'staging', 'production'];

@@ -1,6 +1,8 @@
 // Casos del resolutor puro, segunda parte (R20-R29 y N01-N12).
 const PROD = 'https://deepm8-backend-production.up.railway.app';
 const FAKE_STG = 'https://fake-staging.example.test';
+// 63.10.3b: unico origen de staging de la lista REAL (debe coincidir con ALLOWED_BACKEND_ORIGINS.staging y con vercel.mjs)
+const STG_REAL = 'https://deepm8-backend-staging-staging.up.railway.app';
 const INJECT = { production: [PROD], staging: [FAKE_STG] };
 // Adaptado en 63.8.8 (ver resolver.cases.mjs): buildContext coherente por defecto.
 const CTX = { development: 'local-dev', staging: 'vercel-preview', production: 'vercel-production' };
@@ -26,7 +28,21 @@ export const CASES_B = [
   ['R29', 'production, URL ausente (sin fallback)', E('production', undefined), REAL, 'blocked:missing'],
   ['R29b', 'localhost en production', E('production', 'http://localhost:3001'), REAL, 'blocked:local-not-allowed'],
   ['R29c', 'localhost en production con isLocalDev=true', E('production', 'http://localhost:3001', true), REAL, 'blocked:local-not-allowed'],
-  ['N01', 'lista staging real vacia: bloquea cualquier destino', E('staging', 'https://deepm8-backend-staging.up.railway.app'), REAL, 'blocked:not-allowed'],
+  ['N01', 'lista real de staging (un solo origen): un host parecido pero distinto NO esta autorizado', E('staging', 'https://deepm8-backend-staging.up.railway.app'), REAL, 'blocked:not-allowed'],
+  // --- 63.10.3b: el unico origen de staging autorizado (lista REAL) ---
+  ['N01a', 'staging real: el origen autorizado en Vercel Preview es aceptado', E('staging', STG_REAL), REAL, 'ok:' + STG_REAL],
+  ['N01b', 'staging real: con barra final se normaliza al mismo origen', E('staging', STG_REAL + '/'), REAL, 'ok:' + STG_REAL],
+  ['N01c', 'staging real: con puerto distinto NO', E('staging', STG_REAL + ':8443'), REAL, 'blocked:not-allowed'],
+  ['N01d', 'staging real: http (sin TLS) NO', E('staging', STG_REAL.replace('https:', 'http:')), REAL, 'blocked:insecure'],
+  ['N01e', 'staging real: subdominio adicional NO', E('staging', 'https://x.' + STG_REAL.slice(8)), REAL, 'blocked:not-allowed'],
+  ['N01f', 'staging real: mismo prefijo, host mas largo NO', E('staging', STG_REAL + '.evil.test'), REAL, 'blocked:not-allowed'],
+  ['N01g', 'staging real: con ruta NO', E('staging', STG_REAL + '/api'), REAL, 'blocked:invalid'],
+  ['N01h', 'staging real: con credenciales NO', E('staging', 'https://u:p@' + STG_REAL.slice(8)), REAL, 'blocked:invalid'],
+  ['N01i', 'staging real: en production queda BLOQUEADO como origen de otro entorno', E('production', STG_REAL), REAL, 'blocked:staging'],
+  ['N01j', 'staging real: en development queda BLOQUEADO como origen de otro entorno', E('development', STG_REAL, true), REAL, 'blocked:staging'],
+  ['N01k', 'staging real: con contexto de production (contradiccion) NO', E('staging', STG_REAL, false, 'vercel-production'), REAL, 'blocked:env-contradiction'],
+  ['N01l', 'staging real: con build local NO', E('staging', STG_REAL, false, 'local-build'), REAL, 'blocked:context-unverified'],
+  ['N01m', 'staging real: sin contexto NO', E('staging', STG_REAL, false, 'unknown'), REAL, 'blocked:context-unverified'],
   ['N02', 'staging ficticio NO autorizado en la config real', E('staging', FAKE_STG), REAL, 'blocked:not-allowed'],
   ['N03', 'lista real: produccion bloqueada en staging', E('staging', PROD), REAL, 'blocked:production'],
   ['N04', 'development sin servidor local (build desplegable)', E('development', 'http://localhost:3001', false), REAL, 'blocked:env-contradiction'],

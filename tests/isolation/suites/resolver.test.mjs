@@ -29,7 +29,7 @@ const mod = await load();
 const props = [];
 const prop = (id, desc, pass, obs = '') => { props.push({ id, desc, pass, obs }); console.log(`${id.padEnd(5)} [${pass ? 'aprobada' : 'FALLIDA '}] ${desc}${obs ? ' | ' + obs : ''}`); };
 const real = mod.ALLOWED_BACKEND_ORIGINS;
-prop('P01', 'lista real de staging vacia', real.staging.length === 0, 'longitud=' + real.staging.length);
+prop('P01', 'lista real de staging: exactamente el origen HTTPS autorizado (63.10.3)', real.staging.length === 1 && real.staging[0] === 'https://deepm8-backend-staging-staging.up.railway.app', 'longitud=' + real.staging.length);
 prop('P02', 'unico origen de produccion autorizado', real.production.length === 1 && real.production[0] === 'https://deepm8-backend-production.up.railway.app');
 prop('P03', 'la lista real esta congelada', Object.isFrozen(real) && Object.isFrozen(real.staging) && Object.isFrozen(real.production));
 const secret = 'https://usuario:CLAVE-SECRETA-123@fake-staging.example.test/ruta?token=SECRETO-456#x';
@@ -46,7 +46,7 @@ prop('P06', 'nunca lanza ante entradas inesperadas', !threw);
 const src = fs.readFileSync(REPO, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 prop('P07', 'el resolutor puro no lee import.meta.env', !/import\.meta\.env/.test(src));
 prop('P08', 'entrada vacia en production nunca devuelve ok', mod.resolveBackendTarget({ appEnv: 'production', backendUrl: '', isLocalDev: false, buildContext: 'vercel-production' }).status === 'blocked');
-prop('P09', 'inyectar una lista no modifica la real', real.staging.length === 0 && mod.resolveBackendTarget({ appEnv: 'staging', backendUrl: 'https://fake-staging.example.test', isLocalDev: false, buildContext: 'vercel-preview' }).status === 'blocked');
+prop('P09', 'inyectar una lista no modifica la real', real.staging.length === 1 && mod.resolveBackendTarget({ appEnv: 'staging', backendUrl: 'https://fake-staging.example.test', isLocalDev: false, buildContext: 'vercel-preview' }).status === 'blocked');
 
 const mutRows = [];
 for (const [id, desc, fn, equivalent] of MUT) {

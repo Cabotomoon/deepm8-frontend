@@ -1,14 +1,24 @@
-// Soporte de la prueba de cabeceras (63.9.3): servidor estatico que aplica las cabeceras REALES de vercel.json (opcional), destinos y fase.
+// Soporte de la prueba de cabeceras (63.9.3, 63.10.3b): servidor estatico que aplica las cabeceras REALES de vercel.mjs, destinos y fase.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { openBrowser, startParent, sleep } from './lib.mjs';
 import { row, J } from './consumers.lib.mjs';
 
 import { REPO } from './paths.mjs';
-export const VJSON = path.join(REPO, 'vercel.json');
-export const cfg = JSON.parse(fs.readFileSync(VJSON, 'utf8'));
-const RULES = cfg.headers.map((h) => ({ re: new RegExp('^' + h.source.replace(/\(\.\*\)/g, '.*') + '$'), headers: h.headers }));
+export const VMJS = path.join(REPO, 'vercel.mjs');
+// vercel.mjs se carga una vez; su `config` depende del entorno del PROCESO, asi que las pruebas usan SIEMPRE buildConfig(env) con un entorno explicito.
+const vmod = await import(pathToFileURL(VMJS).href);
+export const { buildConfig, buildCsp, isStagingPreview, STAGING_BACKEND_ORIGIN } = vmod;
+export const envProduccion = { VERCEL: '1', VERCEL_ENV: 'production', VITE_APP_ENV: 'production' };
+export const envStagingPreview = { VERCEL: '1', VERCEL_ENV: 'preview', VITE_APP_ENV: 'staging' };
+/** Configuracion restrictiva (la de produccion): es la que sirve el servidor de pruebas de la fase A. */
+export const cfg = buildConfig(envProduccion);
+const rulesOf = (c) => c.headers.map((h) => ({ re: new RegExp('^' + h.source.replace(/\(\.\*\)/g, '.*') + '$'), headers: h.headers }));
+let RULES = rulesOf(cfg);
+/** Cambia las cabeceras que sirve el servidor de pruebas (para la fase de Preview con staging). */
+export const useConfig = (c) => { RULES = rulesOf(c); };
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 export function serve(dir, port, withHeaders, hits) {

@@ -29,7 +29,7 @@ export const SUITES = [
   nav('ctxgate', 'ctxgate.mjs', { desc: 'SeaVerse cerrado con contexto contradictorio (builds reales)' }),
   nav('devhost2', 'devhost2.mjs', { desc: 'SeaVerse solo en localhost, 127.0.0.1 y [::1] (servidor de desarrollo)' }),
   nav('devhost2-control', 'devhost2.mjs', { control: 'host', env: { SRC_NEW_DIR: 'ctl_host', CTL: '1' }, negativo: true, desc: 'control: sin comprobacion de host' }),
-  nav('csp', 'csp.mjs', { desc: 'cabeceras de vercel.json (CSP, X-Frame-Options...) con su control sin cabeceras' }),
+  nav('csp', 'csp.mjs', { desc: 'cabeceras de vercel.mjs (CSP por entorno, X-Frame-Options...) con su control sin cabeceras' }),
   nav('control', 'control.mjs', { controls: ['original'], negativo: true, desc: 'control: el codigo ORIGINAL (git HEAD) SI ejecuta JS por mensaje' }),
   nav('func', 'func.mjs', { desc: 'funcional: acceso, tablero, Stockfish, relojes', funcional: true }),
   nav('func2', 'func2.mjs', { desc: 'funcional: puzzles, rendicion, analisis', funcional: true }),

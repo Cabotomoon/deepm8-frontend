@@ -1,6 +1,9 @@
 // Mutaciones del resolutor: cada defecto introducido DEBE hacer fallar al menos un caso.
 export const MUT = [
-  ['M01', 'staging real con un destino cualquiera autorizado', (c) => c.replace('staging: Object.freeze([] as string[])', "staging: Object.freeze(['https://fake-staging.example.test'])")],
+  ['M01', 'staging real con un destino cualquiera autorizado ADEMAS del legitimo', (c) => c.replace("staging: Object.freeze(['https://deepm8-backend-staging-staging.up.railway.app'])", "staging: Object.freeze(['https://deepm8-backend-staging-staging.up.railway.app', 'https://fake-staging.example.test'])")],
+  ['M01b', 'staging real sin el origen legitimo (lista vacia otra vez)', (c) => c.replace("staging: Object.freeze(['https://deepm8-backend-staging-staging.up.railway.app'])", 'staging: Object.freeze([] as string[])')],
+  ['M01c', 'el origen de staging de la lista real tambien autoriza en production', (c) => c.replace("production: Object.freeze(['https://deepm8-backend-production.up.railway.app'])", "production: Object.freeze(['https://deepm8-backend-production.up.railway.app', 'https://deepm8-backend-staging-staging.up.railway.app'])")],
+  ['M01d', 'el origen de staging se compara por sufijo del host', (c) => c.replace('allowed.includes(origin)', "allowed.some((a) => origin.startsWith(a))")],
   ['M02', 'se elimina el bloqueo de produccion en staging', (c) => c.replace("if (environment !== 'production' && allowList.production.includes(origin))", 'if (false)')],
   ['M03', 'se elimina el bloqueo de staging en produccion', (c) => c.replace("if (environment !== 'staging' && allowList.staging.includes(origin))", 'if (false)')],
   ['M04', 'localhost permitido en cualquier entorno', (c) => c.replace("if (environment === 'development' && input.isLocalDev && url.protocol === 'http:')", "if (url.protocol === 'http:')")],
