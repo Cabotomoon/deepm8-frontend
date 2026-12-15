@@ -1,0 +1,20 @@
+// Mutaciones del resolutor: cada defecto introducido DEBE hacer fallar al menos un caso.
+export const MUT = [
+  ['M01', 'staging real con un destino cualquiera autorizado', (c) => c.replace('staging: Object.freeze([] as string[])', "staging: Object.freeze(['https://fake-staging.example.test'])")],
+  ['M02', 'se elimina el bloqueo de produccion en staging', (c) => c.replace("if (environment !== 'production' && allowList.production.includes(origin))", 'if (false)')],
+  ['M03', 'se elimina el bloqueo de staging en produccion', (c) => c.replace("if (environment !== 'staging' && allowList.staging.includes(origin))", 'if (false)')],
+  ['M04', 'localhost permitido en cualquier entorno', (c) => c.replace("if (environment === 'development' && input.isLocalDev && url.protocol === 'http:')", "if (url.protocol === 'http:')")],
+  ['M05', 'EQUIVALENTE: localhost sin exigir isLocalDev en la rama local (lo cubre la comprobacion de contradiccion)', (c) => c.replace("if (environment === 'development' && input.isLocalDev && url.protocol === 'http:')", "if (environment === 'development' && url.protocol === 'http:')"), true],
+  ['M05b', 'se quitan AMBAS defensas de isLocalDev', (c) => c.replace("if (environment === 'development' && input.isLocalDev && url.protocol === 'http:')", "if (environment === 'development' && url.protocol === 'http:')").replace("if (environment === 'development' && !input.isLocalDev) {", 'if (false) {')],
+  ['M06', 'se aceptan credenciales', (c) => c.replace("if (url.username !== '' || url.password !== '') return blocked('invalid', environment);", '')],
+  ['M07', 'se aceptan rutas', (c) => c.replace("if (url.pathname !== '/') return blocked('invalid', environment);", '')],
+  ['M08', 'se aceptan parametros y fragmentos', (c) => c.replace("if (raw.includes('?') || raw.includes('#')) return blocked('invalid', environment);", '').replace("if (url.search !== '' || url.hash !== '') return blocked('invalid', environment);", '')],
+  ['M09', 'fallback implicito a produccion si falta la URL', (c) => c.replace("if (raw === '') return blocked('missing', environment);", "if (raw === '') return { status: 'ok', url: 'https://deepm8-backend-production.up.railway.app', environment };")],
+  ['M10', 'se acepta http fuera de localhost', (c) => c.replace("if (url.protocol !== 'https:') return blocked('insecure', environment);", '')],
+  ['M11', 'se acepta cualquier origen desconocido', (c) => c.replace("return blocked('not-allowed', environment);\r\n}", "return { status: 'ok', url: origin, environment };\r\n}").replace("return blocked('not-allowed', environment);\n}", "return { status: 'ok', url: origin, environment };\n}")],
+  ['M12', 'entorno invalido aceptado', (c) => c.replace("if (!(APP_ENVS as readonly string[]).includes(rawEnv)) return blocked('env-invalid');", '')],
+  ['M13', 'no se quita el punto final del host', (c) => c.replace("url.hostname.replace(/\\.$/, '')", 'url.hostname')],
+  ['M14', 'comparacion por sufijo en lugar de igualdad', (c) => c.replace('allowed.includes(origin)', "allowed.some((a) => origin.endsWith(a.replace('https://', '')))")],
+  ['M15', 'development sin servidor local aceptado', (c) => c.replace("if (environment === 'development' && !input.isLocalDev) {", 'if (false) {')],
+  ['M16', 'esquemas distintos de http/https aceptados', (c) => c.replace("if (url.protocol !== 'http:' && url.protocol !== 'https:') return blocked('invalid', environment);", '')],
+];

@@ -9,6 +9,7 @@
     "dev:full": "echo '🚀 Starting DeepM8...' && echo '📡 Backend: http://localhost:3001' && echo '🎮 Frontend: http://localhost:5173' && echo '' && echo 'Open TWO terminals:' && echo '  Terminal 1: npm run dev:backend' && echo '  Terminal 2: npm run dev'",
     "build": "vite build",
     "lint": "eslint .",
+    "test:isolation": "node tests/isolation/run.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
